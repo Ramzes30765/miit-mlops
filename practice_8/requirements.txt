@@ -1,0 +1,6 @@
+jupyterlab==4.4.7
+numpy==2.2.6
+onnx==1.18.0
+onnx-ir==0.1.7
+onnxruntime==1.19.2
+onnxscript==0.4.0

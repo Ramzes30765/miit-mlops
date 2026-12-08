@@ -1,4 +1,7 @@
-# python 3.10.16
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
-pip install onnx onnxruntime-gpu onnxsim
-pip install timm
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+python3.12 -m venv .venv
+.venv/bin/python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+.venv/bin/python -m pip install -r requirements.txt

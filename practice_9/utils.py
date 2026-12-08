@@ -125,22 +125,20 @@ def postprocess_yolo_det(
     conf_thres=0.25,
     iou_thres=0.45,
 ):
+    if out0.ndim != 3 or out0.shape[:2] != (1, 4 + len(CLASS_NAMES)):
+        raise ValueError("Expected output0 with shape [1, 84, anchors]")
 
-    pred = out0[0].transpose(1, 0)  # [N, C]
+    pred = out0[0].T
 
     boxes_cxcywh = pred[:, :4]
-    cls_scores  = pred[:, 4:]
-
-    # if cls_scores.max() > 1.0 or cls_scores.min() < 0.0:
-    #     cls_scores = 1 / (1 + np.exp(-cls_scores))
-    
+    cls_scores = pred[:, 4:]
     cls_ids = cls_scores.argmax(axis=1)
     cls_conf = cls_scores.max(axis=1)
 
-    keep_mask = cls_conf >= conf_thres
+    keep_mask = (cls_conf >= conf_thres) & np.isfinite(pred).all(axis=1)
     boxes_cxcywh = boxes_cxcywh[keep_mask]
-    cls_ids      = cls_ids[keep_mask]
-    cls_conf     = cls_conf[keep_mask]
+    cls_ids = cls_ids[keep_mask]
+    cls_conf = cls_conf[keep_mask]
 
     if boxes_cxcywh.shape[0] == 0:
         return []
@@ -155,7 +153,7 @@ def postprocess_yolo_det(
     y1 = y - h / 2
     x2 = x + w / 2
     y2 = y + h / 2
-    boxes_xyxy = np.stack([x1, y1, x2, y2], axis=1)  # [M,4]
+    boxes_xyxy = np.stack([x1, y1, x2, y2], axis=1)
 
     final = []
     for cls in np.unique(cls_ids):
@@ -174,20 +172,22 @@ def postprocess_yolo_det(
 
     detections = []
     for (x1, y1, x2, y2), cls, score in final:
-        x1 *= sx
-        x2 *= sx
-        y1 *= sy
-        y2 *= sy
+        x1 = float(np.clip(x1 * sx, 0, orig_w))
+        x2 = float(np.clip(x2 * sx, 0, orig_w))
+        y1 = float(np.clip(y1 * sy, 0, orig_h))
+        y2 = float(np.clip(y2 * sy, 0, orig_h))
+        if x2 <= x1 or y2 <= y1:
+            continue
 
         detections.append(
             {
-                "x1": float(max(0.0, x1)),
-                "y1": float(max(0.0, y1)),
-                "x2": float(x2),
-                "y2": float(y2),
+                "x1": x1,
+                "y1": y1,
+                "x2": x2,
+                "y2": y2,
                 "score": float(score),
                 "cls": cls,
-                "label": CLASS_NAMES[cls] if 0 <= cls < len(CLASS_NAMES) else None,
+                "label": CLASS_NAMES[cls],
             }
         )
 
